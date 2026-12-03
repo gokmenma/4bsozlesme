@@ -1111,6 +1111,7 @@ $(document).ready(function() {
     }
 
     const table = initDataTable('#personnelTable', {
+        filterIconPosition: 'right',
         serverSide: true,
         processing: true,
         ajax: {

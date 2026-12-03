@@ -435,6 +435,13 @@ function initDataTable(selector, customOptions = {}) {
     $table.find('thead th .column-filter-btn').each(function() {
         const $btn = $(this);
         const $wrap = $btn.parent();
+        if (customOptions.filterIconPosition === 'right') {
+            if ($wrap.children().last()[0] !== $btn[0]) {
+                $wrap.append($btn);
+            }
+            $wrap.removeClass('justify-start').addClass('justify-between');
+            return;
+        }
         if ($wrap.children().first()[0] !== $btn[0]) {
             $wrap.prepend($btn);
         }
