@@ -22,7 +22,10 @@ if (!document.getElementById('toaster')) {
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                     </svg>
                 </div>
-                <input type="text" id="personnelSearch" class="block w-full pl-10 pr-3 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900 text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" placeholder="Personel ara...">
+                <input type="text" id="personnelSearch" class="block w-full pl-10 pr-9 py-2 border border-zinc-200 dark:border-zinc-800 rounded-lg bg-white dark:bg-zinc-900 text-sm placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" placeholder="Personel ara..." autocomplete="off">
+                <button type="button" id="personnelSearchClear" class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 cursor-pointer" title="Aramayı temizle" aria-label="Aramayı temizle">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
             </div>
             
             <!-- İşlemler Menüsü -->
@@ -1274,8 +1277,12 @@ $(document).ready(function() {
     window.personnelTable = table;
 
     let personnelSearchTimer = null;
+    $('#personnelSearchClear').on('click', function() {
+        $('#personnelSearch').val('').trigger('input').trigger('focus');
+    });
     $('#personnelSearch').on('input keyup search', function() {
         const value = this.value;
+        $('#personnelSearchClear').toggleClass('hidden', value === '');
         clearTimeout(personnelSearchTimer);
         personnelSearchTimer = setTimeout(function() {
             if (table.search() !== value) {
