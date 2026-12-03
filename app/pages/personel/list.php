@@ -1273,6 +1273,17 @@ $(document).ready(function() {
 
     window.personnelTable = table;
 
+    let personnelSearchTimer = null;
+    $('#personnelSearch').on('input keyup search', function() {
+        const value = this.value;
+        clearTimeout(personnelSearchTimer);
+        personnelSearchTimer = setTimeout(function() {
+            if (table.search() !== value) {
+                table.search(value).draw();
+            }
+        }, 300);
+    });
+
     // Checkbox seçim olayları
     $('#personnelTable tbody').on('change', '.row-checkbox', function(e) {
         e.stopPropagation();
