@@ -909,6 +909,14 @@ if (!document.getElementById('toaster')) {
         position: absolute !important;
     }
 
+    #personnelTable_wrapper > div:last-child { padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; }
+    #personnelTable_wrapper .dataTables_length,
+    #personnelTable_wrapper .dataTables_info,
+    #personnelTable_wrapper .dataTables_paginate { padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; font-size: 0.8125rem !important; }
+    #personnelTable_wrapper .dataTables_length select,
+    #personnelTable_wrapper .dataTables_length button { height: 1.875rem !important; font-size: 0.8125rem !important; }
+    #personnelTable_wrapper .dataTables_paginate .paginate_button { height: 1.75rem !important; min-width: 1.75rem !important; }
+
     /* DataTables Sorting Icon on Left - Fixed & Aggressive Hide */
     table.dataTable thead th.sorting,
     table.dataTable thead th.sorting_asc,
