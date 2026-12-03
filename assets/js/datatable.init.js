@@ -435,7 +435,7 @@ function initDataTable(selector, customOptions = {}) {
     $table.find('thead th .column-filter-btn').each(function() {
         const $btn = $(this);
         const $wrap = $btn.parent();
-        if (customOptions.filterIconPosition === 'right') {
+        if (customOptions.filterIconPosition !== 'left') {
             if ($wrap.children().last()[0] !== $btn[0]) {
                 $wrap.append($btn);
             }

@@ -509,10 +509,22 @@ $pageSubtitle = 'Sistemdeki tüm unvan ve ücret kriterlerinin listesi';
   </div>
 </dialog>
 
-<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
-
 <script>
+const __libCache = {};
+function loadScriptOnce(src) {
+    if (!__libCache[src]) {
+        __libCache[src] = new Promise((resolve, reject) => {
+            const el = document.createElement('script');
+            el.src = src;
+            el.onload = resolve;
+            el.onerror = () => { delete __libCache[src]; reject(new Error('Yüklenemedi: ' + src)); };
+            document.head.appendChild(el);
+        });
+    }
+    return __libCache[src];
+}
+const loadXlsxLib = () => typeof XLSX !== 'undefined' ? Promise.resolve() : loadScriptOnce('https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js');
+const loadExcelJsLib = () => typeof ExcelJS !== 'undefined' ? Promise.resolve() : loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js');
 // Custom Select Fonksiyonları (Premium Görünüm)
 function toggleCustomSelect(btn, event) {
     if (event) event.stopPropagation();
@@ -810,7 +822,11 @@ function handleFileSelect(input) {
     document.getElementById('fileNameDisplay').textContent = file.name;
     
     const reader = new FileReader();
-    reader.onload = function(e) {
+    reader.onload = async function(e) {
+        try { await loadXlsxLib(); } catch (err) {
+            showToast({ category: 'error', title: 'Hata', description: 'Excel kütüphanesi yüklenemedi.' });
+            return;
+        }
         const data = new Uint8Array(e.target.result);
         const workbook = XLSX.read(data, { type: 'array' });
         const firstSheetName = workbook.SheetNames[0];
@@ -860,6 +876,10 @@ function renderPreview() {
 }
 
 async function downloadTemplate() {
+    try { await loadExcelJsLib(); } catch (err) {
+        showToast({ category: 'error', title: 'Hata', description: 'Excel kütüphanesi yüklenemedi.' });
+        return;
+    }
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Ücret Tanımları');
 
