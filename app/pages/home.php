@@ -197,7 +197,7 @@ if ($currentUserTrialEnds) {
             </div>
             <div class="text-xs text-muted-foreground flex flex-col items-end gap-0.5">
               <?php 
-                  $kadroTarihi = date('Y-m-d', strtotime($p['goreve_baslama_tarihi'] . ' + 3 years'));
+                  $kadroTarihi = $p['kadroya_gecis_tarihi'];
               ?>
               <span class="text-green-600 dark:text-green-400 font-bold text-[11px] whitespace-nowrap">
                   <?= date('d.m.Y', strtotime($kadroTarihi)) ?>

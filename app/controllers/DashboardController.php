@@ -66,17 +66,25 @@ class DashboardController extends Controller {
         $stmt->execute([$tenant_id]);
         $recentPersonnel = $stmt->fetchAll();
 
-        // Kadroya geçişi gelenler (Göreve başlama + 3 yıl dolanlar)
+        // Kadroya geçişi gelenler (Göreve başlama + 3 yıl + ücretsiz izin günleri dolanlar)
         $stmt = $db->prepare("
-            SELECT p.*, u.unvan 
+            SELECT p.*, u.unvan,
+                   COALESCE(izin.toplam_gun, 0) AS toplam_ucretsiz_izin_gun,
+                   DATE_ADD(DATE_ADD(p.goreve_baslama_tarihi, INTERVAL 3 YEAR), INTERVAL COALESCE(izin.toplam_gun, 0) DAY) AS kadroya_gecis_tarihi
             FROM personeller p 
             LEFT JOIN ucretler u ON p.ucret_id = u.id 
+            LEFT JOIN (
+                SELECT personel_id, SUM(DATEDIFF(bitis_tarihi, baslangic_tarihi) + 1) AS toplam_gun
+                FROM ucretsiz_izin
+                WHERE deleted_at IS NULL
+                GROUP BY personel_id
+            ) izin ON izin.personel_id = p.id
             WHERE p.deleted_at IS NULL 
-            AND p.tenant_id = ?
+            AND p.tenant_id = ? 
             AND p.durum = 'aktif'
             AND p.goreve_baslama_tarihi IS NOT NULL
-            AND DATE_ADD(p.goreve_baslama_tarihi, INTERVAL 3 YEAR) <= CURRENT_DATE
-            ORDER BY DATE_ADD(p.goreve_baslama_tarihi, INTERVAL 3 YEAR) DESC 
+            AND DATE_ADD(DATE_ADD(p.goreve_baslama_tarihi, INTERVAL 3 YEAR), INTERVAL COALESCE(izin.toplam_gun, 0) DAY) <= CURRENT_DATE
+            ORDER BY kadroya_gecis_tarihi DESC 
             LIMIT 5
         ");
         $stmt->execute([$tenant_id]);
@@ -84,13 +92,14 @@ class DashboardController extends Controller {
 
         // Chart verisi: Son 14 günün kayıt sayıları
         $chartData = [];
+        $trMonths = [1=>'Oca',2=>'Şub',3=>'Mar',4=>'Nis',5=>'May',6=>'Haz',7=>'Tem',8=>'Ağu',9=>'Eyl',10=>'Eki',11=>'Kas',12=>'Ara'];
         for ($i = 13; $i >= 0; $i--) {
             $date = date('Y-m-d', strtotime("-$i days"));
             $stmt = $db->prepare("SELECT COUNT(*) as total FROM personeller WHERE deleted_at IS NULL AND DATE(created_at) = ? AND tenant_id = ?");
             $stmt->execute([$date, $tenant_id]);
             $count = $stmt->fetch()['total'];
             $chartData[] = [
-                'label' => date('d M', strtotime($date)),
+                'label' => date('d', strtotime($date)) . ' ' . $trMonths[(int)date('n', strtotime($date))],
                 'value' => $count
             ];
         }
