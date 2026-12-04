@@ -1068,14 +1068,16 @@ function updateSelectAllCheckboxState() {
     const checkedVisible = $('#personnelTable tbody .row-checkbox:checked').length;
     const selectAll = document.getElementById('selectAllPersonnel');
     if (!selectAll) return;
+    const dt = window.personnelTable;
+    const totalFiltered = dt ? dt.page.info().recordsDisplay : totalVisible;
 
     if (totalVisible === 0) {
         selectAll.checked = false;
         selectAll.indeterminate = false;
-    } else if (checkedVisible === totalVisible) {
+    } else if (checkedVisible === totalVisible && selectedPersonnelMap.size >= totalFiltered) {
         selectAll.checked = true;
         selectAll.indeterminate = false;
-    } else if (checkedVisible > 0) {
+    } else if (checkedVisible > 0 || selectedPersonnelMap.size > 0) {
         selectAll.checked = false;
         selectAll.indeterminate = true;
     } else {
@@ -1305,18 +1307,46 @@ $(document).ready(function() {
     });
 
     $('#selectAllPersonnel').on('change', function() {
-        const isChecked = this.checked;
-        $('#personnelTable tbody .row-checkbox').each(function() {
-            const id = String($(this).val());
-            const row = table.row($(this).closest('tr')).data();
-            $(this).prop('checked', isChecked);
-            if (isChecked) {
-                if (row) selectedPersonnelMap.set(id, row);
-            } else {
-                selectedPersonnelMap.delete(id);
+        const selectAll = this;
+        const isChecked = selectAll.checked;
+        selectAll.indeterminate = false;
+        selectAll.disabled = true;
+
+        const applyVisible = function() {
+            $('#personnelTable tbody .row-checkbox').each(function() {
+                $(this).prop('checked', selectedPersonnelMap.has(String($(this).val())));
+            });
+        };
+
+        const params = table.ajax.params();
+        params.length = -1;
+        params.start = 0;
+
+        $.ajax({
+            url: '<?php echo routeUrl("personel-datatable"); ?>',
+            method: 'POST',
+            data: params,
+            success: function(response) {
+                const rows = (response && response.data) || [];
+                rows.forEach(function(r) {
+                    const id = String(r.id);
+                    if (isChecked) {
+                        selectedPersonnelMap.set(id, r);
+                    } else {
+                        selectedPersonnelMap.delete(id);
+                    }
+                });
+                applyVisible();
+                updateSelectionUI();
+            },
+            error: function() {
+                selectAll.checked = !isChecked;
+                showToast({ category: 'error', title: 'Hata', description: 'Kayıtlar seçilemedi.' });
+            },
+            complete: function() {
+                selectAll.disabled = false;
             }
         });
-        updateSelectionUI();
     });
 
     table.on('draw', function() {
