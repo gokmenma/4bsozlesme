@@ -178,7 +178,7 @@ if ($currentUserTrialEnds) {
       <div class="flex items-center justify-between px-5 py-4 border-b border-border/60">
         <div>
           <h3 class="text-sm font-semibold leading-none tracking-tight text-foreground">Kadroya Geçişi Yaklaşanlar</h3>
-          <p class="text-xs text-muted-foreground mt-1">Görev süresi 3 yılı dolan son 5 kayıt</p>
+          <p class="text-xs text-muted-foreground mt-1">Süresi dolan ve en yakın tarihli 7 kayıt</p>
         </div>
         <a href="<?= routeUrl('personel-listesi') ?>?filter=kadro_dolmus" class="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
           Tümünü gör
@@ -198,11 +198,13 @@ if ($currentUserTrialEnds) {
             <div class="text-xs text-muted-foreground flex flex-col items-end gap-0.5">
               <?php 
                   $kadroTarihi = $p['kadroya_gecis_tarihi'];
+                  $kalanGun = (int) floor((strtotime($kadroTarihi) - strtotime('today')) / 86400);
+                  $sureDoldu = $kalanGun <= 0;
               ?>
-              <span class="text-green-600 dark:text-green-400 font-bold text-[11px] whitespace-nowrap">
+              <span class="<?= $sureDoldu ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400' ?> font-bold text-[11px] whitespace-nowrap">
                   <?= date('d.m.Y', strtotime($kadroTarihi)) ?>
               </span>
-              <span class="text-[10px] opacity-60">Süre Doldu</span>
+              <span class="text-[10px] opacity-60"><?= $sureDoldu ? 'Süre Doldu' : $kalanGun . ' gün kaldı' ?></span>
             </div>
           </div>
           <?php endforeach; ?>

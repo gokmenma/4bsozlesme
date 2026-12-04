@@ -66,7 +66,7 @@ class DashboardController extends Controller {
         $stmt->execute([$tenant_id]);
         $recentPersonnel = $stmt->fetchAll();
 
-        // Kadroya geçişi gelenler (Göreve başlama + 3 yıl + ücretsiz izin günleri dolanlar)
+        // Kadroya geçişi dolan, yoksa en yakın yaklaşan kayıtlar
         $stmt = $db->prepare("
             SELECT p.*, u.unvan,
                    COALESCE(izin.toplam_gun, 0) AS toplam_ucretsiz_izin_gun,
@@ -83,9 +83,10 @@ class DashboardController extends Controller {
             AND p.tenant_id = ? 
             AND p.durum = 'aktif'
             AND p.goreve_baslama_tarihi IS NOT NULL
-            AND DATE_ADD(DATE_ADD(p.goreve_baslama_tarihi, INTERVAL 3 YEAR), INTERVAL COALESCE(izin.toplam_gun, 0) DAY) <= CURRENT_DATE
-            ORDER BY kadroya_gecis_tarihi DESC 
-            LIMIT 5
+            ORDER BY (kadroya_gecis_tarihi > CURRENT_DATE) ASC,
+                     CASE WHEN kadroya_gecis_tarihi <= CURRENT_DATE THEN kadroya_gecis_tarihi END DESC,
+                     kadroya_gecis_tarihi ASC
+            LIMIT 7
         ");
         $stmt->execute([$tenant_id]);
         $eligiblePersonnel = $stmt->fetchAll();
