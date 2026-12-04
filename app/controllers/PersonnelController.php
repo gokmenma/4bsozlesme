@@ -1105,9 +1105,7 @@ class PersonnelController extends Controller {
             $hasBorder = false;
         } else {
             $templateModel = $this->model('Template');
-            $stmt_t = $db->prepare("SELECT content, has_border FROM templates WHERE tenant_id = ? ORDER BY id DESC LIMIT 1");
-            $stmt_t->execute([$tenant_id]);
-            $template = $stmt_t->fetch();
+            $template = $templateModel->getLatest($tenant_id);
             $content = $template ? $template['content'] : '';
             $hasBorder = $template ? (bool)$template['has_border'] : false;
 

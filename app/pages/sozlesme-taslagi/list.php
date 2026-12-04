@@ -10,22 +10,51 @@ $pageSubtitle = 'Kurumsal sözleşme şablonlarınızı oluşturun ve özelleşt
 
 <main class="flex flex-col h-[calc(100vh-120px)] overflow-hidden bg-zinc-50 dark:bg-zinc-950 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm">
     <!-- Editor Header -->
-    <div class="flex items-center justify-between px-6 py-4 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
+    <div class="relative z-[60] flex items-center justify-between px-6 py-4 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800">
         <div class="flex items-center gap-3">
             <div class="p-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-lg">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>
             </div>
-            <div>
-                <h1 class="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Hizmet Sözleşmesi Şablonu</h1>
-                <p class="text-xs text-zinc-500 dark:text-zinc-400">Times New Roman (13px) formatında düzenleniyor</p>
+            <div class="flex flex-col gap-1">
+                <input type="text" id="template-name" maxlength="255" value="<?= htmlspecialchars($template['name'] ?? 'Hizmet Sözleşmesi Şablonu', ENT_QUOTES, 'UTF-8') ?>" class="text-lg font-semibold text-zinc-900 dark:text-zinc-100 bg-transparent border-0 border-b border-transparent hover:border-zinc-300 focus:border-indigo-600 focus:outline-none focus:ring-0 p-0 w-72" aria-label="Taslak adı">
+                <div class="flex items-center gap-2">
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400">Times New Roman (13px) formatında düzenleniyor</p>
+                    <span id="template-active-badge" class="<?= (!empty($template['is_active'])) ? '' : 'hidden' ?> text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Sözleşmelerde kullanılıyor</span>
+                </div>
             </div>
         </div>
-        <div class="flex items-center gap-2">
-            <button onclick="resetToDefault()" class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors border border-red-200 dark:border-red-900/30">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                Varsayılana Sıfırla
+        <div class="flex items-center gap-3">
+            <?php
+            $templateOptions = [];
+            foreach (($templates ?? []) as $t) {
+                $templateOptions[] = ['value' => (string)$t['id'], 'label' => $t['name'] . (!empty($t['is_active']) ? ' (Kullanımda)' : '')];
+            }
+            if (empty($templateOptions)) {
+                $templateOptions[] = ['value' => '0', 'label' => 'Yeni taslak'];
+            }
+            echo renderCustomSelect('template-select', 'template_id', $templateOptions, (string)($template['id'] ?? 0), 'w-[230px]');
+            ?>
+
+            <div class="w-px h-6 bg-zinc-200 dark:bg-zinc-800"></div>
+
+            <button id="activateTemplateBtn" type="button" class="<?= (!empty($template['id']) && empty($template['is_active'])) ? '' : 'hidden' ?> flex items-center gap-2 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors border border-emerald-200">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                Kullan
             </button>
-            <button id="printBtn" class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors border border-zinc-200 dark:border-zinc-800">
+            <button onclick="resetToDefault()" title="Varsayılana Sıfırla" aria-label="Varsayılana Sıfırla" class="flex items-center justify-center w-9 h-9 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors border border-zinc-200 dark:border-zinc-800">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            </button>
+            <button id="deleteTemplateBtn" type="button" title="Taslağı Sil" aria-label="Taslağı Sil" class="<?= (!empty($template['id']) && count($templates ?? []) > 1) ? '' : 'hidden' ?> flex items-center justify-center w-9 h-9 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors border border-red-200 dark:border-red-900/30">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
+
+            <div class="w-px h-6 bg-zinc-200 dark:bg-zinc-800"></div>
+
+            <button id="newTemplateBtn" type="button" class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition-colors border border-indigo-200 dark:border-indigo-900/30">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                Yeni Taslak
+            </button>
+            <button id="printBtn" class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors border border-zinc-200 dark:border-zinc-800">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
                 Önizleme / Yazdır
             </button>
@@ -1047,7 +1076,8 @@ $pageSubtitle = 'Kurumsal sözleşme şablonlarınızı oluşturun ve özelleşt
 
         const formData = new FormData();
         formData.append('content', content);
-        formData.append('name', 'Hizmet Sözleşmesi Şablonu');
+        formData.append('id', currentTemplateId);
+        formData.append('name', document.getElementById('template-name').value.trim() || 'Hizmet Sözleşmesi Şablonu');
         formData.append('has_border', document.getElementById('page-border-toggle').checked ? 1 : 0);
 
         fetch('<?= routeUrl('sozlesme-taslagi-kaydet') ?>', {
@@ -1061,6 +1091,16 @@ $pageSubtitle = 'Kurumsal sözleşme şablonlarınızı oluşturun ve özelleşt
                 btn.disabled = false;
                 btn.innerHTML = originalText;
                 if (data.success) {
+                    if (data.created) {
+                        window.location.href = templatePageUrl + '?id=' + data.id;
+                        return;
+                    }
+                    const opt = document.querySelector('#template-select [role="option"][data-value="' + currentTemplateId + '"]');
+                    const optLabel = opt ? opt.querySelector('.option-label') : null;
+                    if (optLabel) {
+                        const wasActive = optLabel.textContent.indexOf('(Kullanımda)') !== -1;
+                        optLabel.textContent = document.getElementById('template-name').value.trim() + (wasActive ? ' (Kullanımda)' : '');
+                    }
                     showNotification('Başarılı', data.message, true);
                 } else {
                     showNotification('Hata', data.message, false);
@@ -1079,6 +1119,60 @@ $pageSubtitle = 'Kurumsal sözleşme şablonlarınızı oluşturun ve özelleşt
     });
 
     document.getElementById('printBtn').addEventListener('click', printContract);
+
+    const templatePageUrl = '<?= routeUrl('sozlesme-taslagi') ?>';
+    let currentTemplateId = <?= (int)($template['id'] ?? 0) ?>;
+
+    function postTemplateAction(url, id) {
+        const fd = new FormData();
+        fd.append('id', id);
+        return fetch(url, { method: 'POST', body: fd }).then(r => r.json());
+    }
+
+    $('#template-select-value').on('change', function () {
+        const id = parseInt(this.value, 10) || 0;
+        if (id > 0 && id !== currentTemplateId) {
+            window.location.href = templatePageUrl + '?id=' + id;
+        }
+    });
+
+    document.getElementById('newTemplateBtn').addEventListener('click', function () {
+        if (!confirm('Varsayılan şablondan yeni bir taslak oluşturulacak. Kaydedilmemiş değişiklikler kaybolur. Devam edilsin mi?')) return;
+        const comp = document.getElementById('template-select');
+        comp.querySelector('.selected-label').textContent = 'Yeni taslak';
+        comp.querySelectorAll('[role="option"]').forEach(o => {
+            o.classList.remove('selected', 'bg-zinc-50', 'dark:bg-zinc-800', 'text-zinc-900', 'dark:text-white', 'font-bold');
+            o.querySelector('.check-icon').classList.add('hidden');
+        });
+        document.getElementById('template-select-value').value = '0';
+        document.getElementById('template-name').value = 'Yeni Sözleşme Taslağı';
+        document.getElementById('template-active-badge').classList.add('hidden');
+        document.getElementById('activateTemplateBtn').classList.add('hidden');
+        document.getElementById('deleteTemplateBtn').classList.add('hidden');
+        currentTemplateId = 0;
+        loadEditorHtml(defaultTemplate);
+    });
+
+    document.getElementById('activateTemplateBtn').addEventListener('click', function () {
+        postTemplateAction('<?= routeUrl('sozlesme-taslagi-aktif') ?>', currentTemplateId).then(data => {
+            if (data.success) {
+                window.location.reload();
+            } else {
+                showNotification('Hata', data.message, false);
+            }
+        }).catch(() => showNotification('Bağlantı Hatası', 'İşlem tamamlanamadı.', false));
+    });
+
+    document.getElementById('deleteTemplateBtn').addEventListener('click', function () {
+        if (!confirm('Bu taslak kalıcı olarak silinecek. Emin misiniz?')) return;
+        postTemplateAction('<?= routeUrl('sozlesme-taslagi-sil') ?>', currentTemplateId).then(data => {
+            if (data.success) {
+                window.location.href = templatePageUrl;
+            } else {
+                showNotification('Hata', data.message, false);
+            }
+        }).catch(() => showNotification('Bağlantı Hatası', 'İşlem tamamlanamadı.', false));
+    });
 
     // Table context menu logic
     let currentCtxTd = null;

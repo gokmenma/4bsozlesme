@@ -117,6 +117,8 @@ function appRoutes(): array
 
         // --- Sözleşme taslağı ---
         '/sozlesme-taslagi-kaydet' => ['c' => 'TemplateController', 'a' => 'save', 'exit' => true],
+        '/sozlesme-taslagi-aktif'  => ['c' => 'TemplateController', 'a' => 'activate', 'm' => 'POST', 'api' => true, 'exit' => true],
+        '/sozlesme-taslagi-sil'    => ['c' => 'TemplateController', 'a' => 'delete', 'm' => 'POST', 'api' => true, 'exit' => true],
 
         // --- Kullanıcı API ---
         '/kullanici-ekle'              => ['c' => 'UserController', 'a' => 'store',           'm' => 'POST', 'api' => true, 'exit' => true],

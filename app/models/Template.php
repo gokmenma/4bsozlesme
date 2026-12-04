@@ -47,9 +47,25 @@ class Template extends Model {
     
     public function getLatest($tenant_id = null) {
         if (!$tenant_id) $tenant_id = $_SESSION['tenant_id'] ?? 0;
-        
-        $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE tenant_id = ? ORDER BY id DESC LIMIT 1");
+
+        $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE tenant_id = ? ORDER BY is_active DESC, id DESC LIMIT 1");
         $stmt->execute([$tenant_id]);
+        return $stmt->fetch();
+    }
+
+    public function getAllByTenant($tenant_id = null) {
+        if (!$tenant_id) $tenant_id = $_SESSION['tenant_id'] ?? 0;
+
+        $stmt = $this->db->prepare("SELECT id, name, has_border, is_active, updated_at FROM {$this->table} WHERE tenant_id = ? ORDER BY is_active DESC, id ASC");
+        $stmt->execute([$tenant_id]);
+        return $stmt->fetchAll();
+    }
+
+    public function findForTenant($id, $tenant_id = null) {
+        if (!$tenant_id) $tenant_id = $_SESSION['tenant_id'] ?? 0;
+
+        $stmt = $this->db->prepare("SELECT * FROM {$this->table} WHERE id = ? AND tenant_id = ? LIMIT 1");
+        $stmt->execute([$id, $tenant_id]);
         return $stmt->fetch();
     }
 
@@ -58,34 +74,82 @@ class Template extends Model {
         $stmt->execute();
         return $stmt->fetch();
     }
-    
-    public function saveTemplate($name, $content, $has_border = 0, $tenant_id = null) {
+
+    public function saveTemplate($name, $content, $has_border = 0, $tenant_id = null, $id = null) {
         if (!$tenant_id) $tenant_id = $_SESSION['tenant_id'] ?? 0;
-        
-        $is_default = 0;
-        if (isset($_SESSION['role']) && $_SESSION['role'] === 'superadmin') {
-            $is_default = 1;
-            // Diğer tüm şablonların is_default değerini 0 yap
-            $this->db->exec("UPDATE {$this->table} SET is_default = 0");
+
+        $isSuper = isset($_SESSION['role']) && $_SESSION['role'] === 'superadmin';
+
+        if ($id) {
+            $existing = $this->findForTenant($id, $tenant_id);
+            if (!$existing) {
+                return false;
+            }
+            $data = [
+                'name' => $name,
+                'content' => $content,
+                'has_border' => $has_border
+            ];
+            if ($isSuper) {
+                $this->db->prepare("UPDATE {$this->table} SET is_default = 0")->execute();
+                $data['is_default'] = 1;
+            }
+            $this->update($existing['id'], $data);
+            return (int)$existing['id'];
         }
 
-        $existing = $this->getLatest($tenant_id);
-        if ($existing) {
-            return $this->update($existing['id'], [
-                'name' => $name,
-                'content' => $content,
-                'has_border' => $has_border,
-                'is_default' => $is_default,
-                'tenant_id' => $tenant_id
-            ]);
-        } else {
-            return $this->create([
-                'name' => $name,
-                'content' => $content,
-                'has_border' => $has_border,
-                'is_default' => $is_default,
-                'tenant_id' => $tenant_id
-            ]);
+        $hasAny = $this->getAllByTenant($tenant_id);
+        $data = [
+            'name' => $name,
+            'content' => $content,
+            'has_border' => $has_border,
+            'is_default' => 0,
+            'is_active' => empty($hasAny) ? 1 : 0,
+            'tenant_id' => $tenant_id
+        ];
+        if ($isSuper) {
+            $this->db->prepare("UPDATE {$this->table} SET is_default = 0")->execute();
+            $data['is_default'] = 1;
         }
+        return (int)$this->create($data);
+    }
+
+    public function setActive($id, $tenant_id = null) {
+        if (!$tenant_id) $tenant_id = $_SESSION['tenant_id'] ?? 0;
+
+        if (!$this->findForTenant($id, $tenant_id)) {
+            return false;
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $this->db->prepare("UPDATE {$this->table} SET is_active = 0 WHERE tenant_id = ?")->execute([$tenant_id]);
+            $this->db->prepare("UPDATE {$this->table} SET is_active = 1 WHERE id = ? AND tenant_id = ?")->execute([$id, $tenant_id]);
+            $this->db->commit();
+            return true;
+        } catch (Exception $e) {
+            $this->db->rollBack();
+            error_log('Template setActive error: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    public function deleteTemplate($id, $tenant_id = null) {
+        if (!$tenant_id) $tenant_id = $_SESSION['tenant_id'] ?? 0;
+
+        $target = $this->findForTenant($id, $tenant_id);
+        if (!$target) {
+            return false;
+        }
+
+        $this->db->prepare("DELETE FROM {$this->table} WHERE id = ? AND tenant_id = ?")->execute([$id, $tenant_id]);
+
+        if ((int)$target['is_active'] === 1) {
+            $next = $this->getLatest($tenant_id);
+            if ($next) {
+                $this->setActive($next['id'], $tenant_id);
+            }
+        }
+        return true;
     }
 }
