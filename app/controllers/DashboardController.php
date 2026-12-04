@@ -72,7 +72,8 @@ class DashboardController extends Controller {
             FROM personeller p 
             LEFT JOIN ucretler u ON p.ucret_id = u.id 
             WHERE p.deleted_at IS NULL 
-            AND p.tenant_id = ? 
+            AND p.tenant_id = ?
+            AND p.durum = 'aktif'
             AND p.goreve_baslama_tarihi IS NOT NULL
             AND DATE_ADD(p.goreve_baslama_tarihi, INTERVAL 3 YEAR) <= CURRENT_DATE
             ORDER BY DATE_ADD(p.goreve_baslama_tarihi, INTERVAL 3 YEAR) DESC 
