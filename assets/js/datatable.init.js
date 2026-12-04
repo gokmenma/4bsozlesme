@@ -286,6 +286,53 @@ function initDataTable(selector, customOptions = {}) {
                 .dark table.dataTable thead th.sortable-chosen {
                     background-color: #27272a !important;
                 }
+                .dt-col-resizer {
+                    position: absolute;
+                    top: 0;
+                    right: 0;
+                    bottom: 0;
+                    width: 8px;
+                    cursor: col-resize;
+                    user-select: none;
+                    touch-action: none;
+                    z-index: 5;
+                }
+                .dt-col-resizer::after {
+                    content: "";
+                    position: absolute;
+                    top: 25%;
+                    bottom: 25%;
+                    right: 3px;
+                    width: 2px;
+                    border-radius: 2px;
+                    background: transparent;
+                    transition: background-color 0.15s ease;
+                }
+                table.dataTable thead th:hover > .dt-col-resizer::after,
+                .dt-col-resizer.is-resizing::after {
+                    background: #a1a1aa;
+                }
+                .dt-col-resizer.is-resizing::after {
+                    background: #4f46e5;
+                }
+                table.dataTable.dt-cols-sized {
+                    table-layout: fixed;
+                }
+                table.dataTable.dt-cols-sized thead th,
+                table.dataTable.dt-cols-sized tbody td {
+                    box-sizing: border-box !important;
+                }
+                table.dataTable.dt-cols-sized thead th {
+                    overflow: hidden;
+                }
+                table.dataTable.dt-cols-sized tbody td {
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+                body.dt-col-resizing, body.dt-col-resizing * {
+                    cursor: col-resize !important;
+                    user-select: none !important;
+                }
                 .dt-drag-hide-hint {
                     position: fixed;
                     z-index: 100000;
@@ -605,6 +652,7 @@ function initDataTable(selector, customOptions = {}) {
         },
         pageLength: initialPageLength,
         processing: true,
+        autoWidth: false,
         responsive: true,
         dom: '<"flex flex-col sm:flex-row justify-between items-center p-4 gap-4"f><"flex-1 overflow-auto"rt><"mt-auto border-t border-zinc-200 dark:border-zinc-800 flex flex-row justify-between items-center py-0 px-4 bg-zinc-50/50 dark:bg-zinc-800/30"lip>',
         columnDefs: [
@@ -1600,6 +1648,7 @@ window.DTColumnManager = {
         try {
             localStorage.removeItem('dtColHidden_' + tableId);
             localStorage.removeItem('dtColOrder_' + tableId);
+            this.clearWidths(table);
 
             dtApi.columns().every((idx) => {
                 if (!dtApi.column(idx).visible()) {
@@ -1684,7 +1733,7 @@ window.DTColumnManager = {
         Sortable.create(theadRow, {
             animation: 150,
             draggable: 'th.dt-col-draggable',
-            filter: '.column-filter-btn, .column-filter-btn *',
+            filter: '.column-filter-btn, .column-filter-btn *, .dt-col-resizer',
             preventOnFilter: false,
             onStart: function(evt) {
                 table.dataset.isDraggingCol = 'true';
@@ -1785,6 +1834,164 @@ window.DTColumnManager = {
         });
     },
 
+    getSavedWidths: function(tableId) {
+        try {
+            const parsed = JSON.parse(localStorage.getItem('dtColWidth_' + tableId) || 'null');
+            return parsed && typeof parsed === 'object' ? parsed : null;
+        } catch (e) {
+            return null;
+        }
+    },
+
+    saveWidths: function(table) {
+        const tableId = this.getTableId(table);
+        const widths = {};
+        table.querySelectorAll('thead tr th').forEach(th => {
+            if (th.dataset.colKey && th.dataset.dtWidth && th.dataset.colFixed !== 'true') {
+                widths[th.dataset.colKey] = parseInt(th.dataset.dtWidth, 10);
+            }
+        });
+        try {
+            localStorage.setItem('dtColWidth_' + tableId, JSON.stringify(widths));
+        } catch (e) {
+            console.error('Error saving column widths:', e);
+        }
+    },
+
+    getFixedWidth: function(th) {
+        if (th.dataset.colFixed !== 'true') return null;
+        if (th.querySelector('input[type="checkbox"]')) return 48;
+        const title = this.getColumnTitle(th, 0).toLowerCase();
+        if (title === 'işlemler' || title === 'islemler') return 80;
+        return 96;
+    },
+
+    setHeaderWidth: function(th, width) {
+        const w = Math.round(width);
+        th.dataset.dtWidth = String(w);
+        th.style.width = w + 'px';
+        th.style.minWidth = w + 'px';
+        th.style.maxWidth = w + 'px';
+    },
+
+    updateTableWidth: function(table) {
+        let total = 0;
+        table.querySelectorAll('thead tr th').forEach(th => {
+            total += parseInt(th.dataset.dtWidth || '0', 10) || th.offsetWidth;
+        });
+        table.style.width = total + 'px';
+        table.style.minWidth = '0';
+        table.style.maxWidth = 'none';
+    },
+
+    freezeWidths: function(table) {
+        if (table.classList.contains('dt-cols-sized')) return;
+        const headers = Array.from(table.querySelectorAll('thead tr th'));
+        const current = headers.map(th => this.getFixedWidth(th) || th.getBoundingClientRect().width);
+        headers.forEach((th, i) => this.setHeaderWidth(th, current[i]));
+        table.classList.add('dt-cols-sized');
+        this.updateTableWidth(table);
+    },
+
+    applySavedWidths: function(table) {
+        const saved = this.getSavedWidths(this.getTableId(table));
+        if (!saved || !Object.keys(saved).length) return;
+        const headers = Array.from(table.querySelectorAll('thead tr th'));
+        headers.forEach(th => {
+            const w = this.getFixedWidth(th) || saved[th.dataset.colKey];
+            if (w) this.setHeaderWidth(th, w);
+        });
+        headers.forEach(th => {
+            if (!th.dataset.dtWidth) this.setHeaderWidth(th, th.getBoundingClientRect().width);
+        });
+        table.classList.add('dt-cols-sized');
+        this.updateTableWidth(table);
+    },
+
+    clearWidths: function(table) {
+        const tableId = this.getTableId(table);
+        try {
+            localStorage.removeItem('dtColWidth_' + tableId);
+        } catch (e) {}
+        table.querySelectorAll('thead tr th').forEach(th => {
+            delete th.dataset.dtWidth;
+            th.style.width = '';
+            th.style.minWidth = '';
+            th.style.maxWidth = '';
+        });
+        table.classList.remove('dt-cols-sized');
+        table.style.width = '';
+        table.style.minWidth = '';
+        table.style.maxWidth = '';
+    },
+
+    initResizers: function(table) {
+        const self = this;
+        const MIN_WIDTH = 60;
+
+        const ensureHandles = () => {
+            table.querySelectorAll('thead tr th.dt-col-draggable').forEach(th => {
+                if (th.querySelector(':scope > .dt-col-resizer')) return;
+                if (getComputedStyle(th).position === 'static') th.style.position = 'relative';
+                const handle = document.createElement('span');
+                handle.className = 'dt-col-resizer';
+                handle.title = 'Genişliği ayarlamak için sürükleyin, sıfırlamak için çift tıklayın';
+                th.appendChild(handle);
+            });
+        };
+        ensureHandles();
+        $(table).on('draw.dt column-visibility.dt', ensureHandles);
+
+        table.querySelector('thead tr').addEventListener('click', function(e) {
+            if (e.target.closest('.dt-col-resizer')) {
+                e.stopPropagation();
+                e.preventDefault();
+            }
+        }, true);
+
+        table.querySelector('thead tr').addEventListener('dblclick', function(e) {
+            if (e.target.closest('.dt-col-resizer')) {
+                self.clearWidths(table);
+            }
+        });
+
+        table.querySelector('thead tr').addEventListener('pointerdown', function(e) {
+            const handle = e.target.closest('.dt-col-resizer');
+            if (!handle || e.button > 0) return;
+            const th = handle.closest('th');
+            if (!th) return;
+            e.preventDefault();
+            e.stopPropagation();
+
+            self.freezeWidths(table);
+            const startX = e.clientX;
+            const startW = th.getBoundingClientRect().width;
+            handle.classList.add('is-resizing');
+            document.body.classList.add('dt-col-resizing');
+            table.dataset.isDraggingCol = 'true';
+            try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+
+            const onMove = (ev) => {
+                self.setHeaderWidth(th, Math.max(MIN_WIDTH, startW + (ev.clientX - startX)));
+                self.updateTableWidth(table);
+            };
+            const onUp = () => {
+                handle.removeEventListener('pointermove', onMove);
+                handle.removeEventListener('pointerup', onUp);
+                handle.removeEventListener('pointercancel', onUp);
+                handle.classList.remove('is-resizing');
+                document.body.classList.remove('dt-col-resizing');
+                self.saveWidths(table);
+                setTimeout(() => { delete table.dataset.isDraggingCol; }, 150);
+            };
+            handle.addEventListener('pointermove', onMove);
+            handle.addEventListener('pointerup', onUp);
+            handle.addEventListener('pointercancel', onUp);
+        });
+
+        $(table).on('column-visibility.dt', () => self.updateTableWidth(table));
+    },
+
     init: function(table, dtApi) {
         if (!table || !dtApi || table.dataset.dtColManagerInit === 'true') return;
         table.dataset.dtColManagerInit = 'true';
@@ -1794,6 +2001,14 @@ window.DTColumnManager = {
         this.syncRowsToHeaderOrder(table, dtApi);
         this.setupColumnsToolbar(table, dtApi);
         this.initSortable(table, dtApi);
+        if (this.getSavedWidths(this.getTableId(table))) {
+            if (dtApi.rows().count() > 0) {
+                this.applySavedWidths(table);
+            } else {
+                $(table).one('draw.dt', () => this.applySavedWidths(table));
+            }
+        }
+        this.initResizers(table);
 
         $(table).on('draw.dt', () => {
             this.syncRowsToHeaderOrder(table, dtApi);
